@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/auth/guard';
+import { itemImageUrl } from '@/lib/item-photo';
+import { openLostReportsFor, visibleFoundMatches } from '@/lib/potential-matches';
 import PotentialMatchesClientView from './potential-matches-client-view';
 
 export const metadata: Metadata = {
@@ -23,21 +25,14 @@ export default async function PotentialMatchesPage() {
   const { id: userId } = await requireUser();
 
   const reports = await prisma.item.findMany({
-    where: { userId, type: 'LOST', status: 'OPEN', softDeletedAt: null },
+    where: openLostReportsFor(userId),
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     select: {
       id: true,
       title: true,
       createdAt: true,
       lostMatches: {
-        // Keep aligned with SCORE_THRESHOLD in matching-job/config.py.
-        where: {
-          status: 'PENDING',
-          score: { gte: 0.4 },
-          potentialMatch: { type: 'FOUND', status: 'OPEN', softDeletedAt: null },
-        },
-        orderBy: [{ score: 'desc' }, { potentialMatchId: 'asc' }],
-        take: 5,
+        ...visibleFoundMatches,
         select: {
           id: true,
           score: true,
@@ -51,6 +46,12 @@ export default async function PotentialMatchesPage() {
               locationExtra: true,
               location: { select: { name: true } },
               category: { select: { name: true } },
+              images: {
+                where: { isPrimary: true },
+                orderBy: { id: 'asc' },
+                take: 1,
+                select: { id: true },
+              },
             },
           },
         },
@@ -79,6 +80,8 @@ export default async function PotentialMatchesPage() {
               .filter(Boolean)
               .join(' · '),
             itemType: match.potentialMatch.category.name,
+            imageUrl:
+              match.potentialMatch.images[0] && itemImageUrl(match.potentialMatch.images[0].id),
           },
         })),
       }))}

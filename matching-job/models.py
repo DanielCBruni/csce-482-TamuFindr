@@ -94,6 +94,12 @@ class Item(Base):
 
     location: Mapped["Location"] = relationship("Location")
 
+class ItemImage(Base):
+    __tablename__ = "ItemImage"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    imageKey: Mapped[str] = mapped_column(String)
+
 class ItemMatch(Base):
     __tablename__ = "ItemMatch"
 

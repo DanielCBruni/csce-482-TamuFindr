@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy.engine import URL
 
@@ -20,6 +21,10 @@ else:
 
 if DATABASE_URL is None:
     raise SystemExit("Set DATABASE_URL, or POSTGRES_HOST with the PostgreSQL credentials.")
+
+ITEM_IMAGE_DIR = Path(__file__).resolve().parents[1] / (
+    os.getenv("ITEM_IMAGE_DIR", "").strip() or ".local/item-images"
+)
 
 # Missing features are excluded and the remaining weights are normalized.
 WEIGHTS = {

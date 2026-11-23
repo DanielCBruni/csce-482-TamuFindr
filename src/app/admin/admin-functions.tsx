@@ -7,7 +7,7 @@ import ConfirmationModal from '@/components/confirmation_modal/confirmation_moda
 import ItemFormModal from '@/components/item_form_modal/item_form_modal';
 import Button from '@/components/ui/button';
 import { PrimaryColor, ItemCondition } from '@/generated/prisma/enums';
-import type { Category, Location } from '@/generated/prisma/browser';
+import type { Category, ItemKind } from '@/generated/prisma/browser';
 
 type Option = Pick<Category, 'id' | 'name'>;
 
@@ -80,10 +80,12 @@ function downloadCsv(filename: string, rows: string[][]) {
 
 export default function AdminFunctions({
   categories,
+  itemKinds,
   locations,
   items,
 }: {
   categories: Option[];
+  itemKinds: Pick<ItemKind, 'id' | 'name' | 'categoryId'>[];
   locations: Option[];
   items: AdminExportItem[];
 }) {
@@ -223,6 +225,7 @@ export default function AdminFunctions({
           type: 'FOUND',
           title: row.title,
           categoryId,
+          itemKindId: null,
           description: row.description,
           locationId,
           locationAdditional: row.locationadditional ?? '',
@@ -291,8 +294,9 @@ export default function AdminFunctions({
         mode="found"
         colors={Object.values(PrimaryColor)}
         conditions={Object.values(ItemCondition)}
-        categories={categories as Category[]}
-        locations={locations as Location[]}
+        categories={categories}
+        itemKinds={itemKinds}
+        locations={locations}
         open={isLogItemOpen}
         onClose={() => setIsLogItemOpen(false)}
         onSuccess={(title) => {

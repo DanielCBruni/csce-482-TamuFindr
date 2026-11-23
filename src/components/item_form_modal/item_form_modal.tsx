@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Button from '@/components/ui/button';
 import { updateLostReport } from '@/actions/update-lost-report';
 import type { CreateReportInput } from '@/actions/report-action';
+import { ITEM_PHOTO_ACCEPT, ITEM_PHOTO_MAX_BYTES } from '@/lib/item-photo';
 import { createItemReport } from '../../actions/report-action';
 import type { Category, Location, ItemKind } from '../../generated/prisma/browser';
 import type { PrimaryColor, ItemCondition } from '../../generated/prisma/browser';
@@ -15,9 +16,9 @@ export type ItemFormModalProps = {
   editItemId?: string;
   initialValues?: EditableReport;
   mode: 'lost' | 'found';
-  categories: Category[];
-  itemKinds: ItemKind[];
-  locations: Location[];
+  categories: Pick<Category, 'id' | 'name'>[];
+  itemKinds: Pick<ItemKind, 'id' | 'name' | 'categoryId'>[];
+  locations: Pick<Location, 'id' | 'name'>[];
   colors: PrimaryColor[];
   conditions: ItemCondition[];
   open: boolean;
@@ -66,7 +67,8 @@ export default function ItemFormModal({
     initialValues?.locationAdditional ?? '',
   );
   const [incidentDate, setIncidentDate] = useState(initialValues?.incidentDate ?? '');
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<{ file: File; previewUrl: string | null } | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
 
   // Validation and Status States
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +76,17 @@ export default function ItemFormModal({
 
   const submitting = useRef(false);
 
+  const photoPreview = photo?.previewUrl;
+  useEffect(() => {
+    if (photoPreview) return () => URL.revokeObjectURL(photoPreview);
+  }, [photoPreview]);
+
   if (!open) return null;
+
+  function clearPhoto() {
+    setPhoto(null);
+    if (photoInput.current) photoInput.current.value = '';
+  }
 
   function resetForm() {
     setTitle('');
@@ -88,7 +100,7 @@ export default function ItemFormModal({
     setLocationId('');
     setLocationAdditional('');
     setIncidentDate('');
-    setPhotoPreview(null);
+    clearPhoto();
     setError(null);
   }
 
@@ -101,6 +113,10 @@ export default function ItemFormModal({
 
   // Local Client-Side Validation
   function validateForm(): boolean {
+    if (photo && !photo.previewUrl) {
+      setError('Choose a non-empty photo of 5 MB or less.');
+      return false;
+    }
     if (!title.trim() || title.trim().length < 3) {
       setError('Title must be at least 3 characters.');
       return false;
@@ -139,16 +155,13 @@ export default function ItemFormModal({
   function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) {
-      setPhotoPreview(null);
+      clearPhoto();
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : null;
-      setPhotoPreview(result ?? URL.createObjectURL(file));
-    };
-    reader.readAsDataURL(file);
+    const validSize = file.size > 0 && file.size <= ITEM_PHOTO_MAX_BYTES;
+    setPhoto({ file, previewUrl: validSize ? URL.createObjectURL(file) : null });
+    setError(validSize ? null : 'Choose a non-empty photo of 5 MB or less.');
   }
 
   async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
@@ -176,9 +189,14 @@ export default function ItemFormModal({
     };
 
     try {
+      let attachment: FormData | undefined;
+      if (photo) {
+        attachment = new FormData();
+        attachment.set('photo', photo.file);
+      }
       const result = editItemId
         ? await updateLostReport(editItemId, data)
-        : await createItemReport(data);
+        : await createItemReport(data, attachment);
 
       if (!result.success) {
         setError(result.error || 'Failed to submit report.');
@@ -234,6 +252,7 @@ export default function ItemFormModal({
             type="button"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-subtle)] text-[26px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[var(--focus-ring)]"
             aria-label="Close report form"
+            disabled={isSubmitting}
             onClick={handleDismiss}
           >
             x
@@ -271,16 +290,36 @@ export default function ItemFormModal({
                 </div>
 
                 <div className="mt-3 w-full max-w-[260px]">
-                  <label htmlFor="item-photo" className="sr-only">
-                    Add photo
+                  <label htmlFor="item-photo" className="text-sm font-bold">
+                    Photo (optional)
                   </label>
+                  <p id="item-photo-hint" className="mb-1 text-sm text-[var(--text-muted)]">
+                    JPEG, PNG, or WebP, up to 5 MB.
+                  </p>
                   <input
+                    ref={photoInput}
                     id="item-photo"
                     type="file"
-                    accept="image/*"
+                    accept={ITEM_PHOTO_ACCEPT}
+                    aria-describedby="item-photo-hint"
+                    disabled={isSubmitting}
                     onChange={handlePhotoChange}
                     className="block w-full cursor-pointer rounded-xl border border-slate-300 bg-[var(--surface-subtle)] px-3 py-2.5 text-sm text-primary-muted file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-100"
                   />
+                  {photo && (
+                    <Button
+                      variant="unstyled"
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        clearPhoto();
+                        setError(null);
+                      }}
+                      className="mt-2 text-sm font-semibold text-primary underline"
+                    >
+                      Remove photo
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
@@ -551,7 +590,13 @@ export default function ItemFormModal({
           </fieldset>
 
           <footer className="flex flex-col gap-3 border-t border-slate-200 px-4 pb-4 pt-3 sm:flex-row sm:justify-end sm:px-6 sm:pb-5 sm:pt-4">
-            <Button variant="secondary" type="button" onClick={handleDismiss} buttonName="Cancel" />
+            <Button
+              variant="secondary"
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleDismiss}
+              buttonName="Cancel"
+            />
             <Button
               type="submit"
               disabled={isSubmitting}

@@ -118,7 +118,7 @@ export default function ItemModal({
       </header>
       <div className={styles.body}>
         <div className={styles.imageCard}>
-          <ItemPhoto key={item.imageUrl} item={item} />
+          <ItemPhoto key={item.imageUrl} imageUrl={item.imageUrl} alt={item.title} />
         </div>
         <section className={styles.details}>
           <div className={styles.badges}>
@@ -215,12 +215,12 @@ export default function ItemModal({
   );
 }
 
-function ItemPhoto({ item }: { item: ItemModalData }) {
+export function ItemPhoto({ imageUrl, alt }: { imageUrl?: string; alt: string }) {
   const [failed, setFailed] = useState(false);
-  return item.imageUrl && !failed ? (
-    // Report photos may come from external storage providers.
+  return imageUrl && !failed ? (
+    // Fetch directly so the request carries the viewer's session cookie.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={item.imageUrl} alt={item.title} onError={() => setFailed(true)} />
+    <img src={imageUrl} alt={alt} onError={() => setFailed(true)} />
   ) : (
     <div className={styles.placeholder}>
       <span aria-hidden="true">▧</span>

@@ -9,7 +9,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, joinedload
 
-from config import DATABASE_URL, MAX_INCIDENT_DAYS_DIFF, SCORE_THRESHOLD
+from config import DATABASE_URL, ITEM_IMAGE_DIR, MAX_INCIDENT_DAYS_DIFF, SCORE_THRESHOLD
+from image_cleanup import remove_orphan_item_images
 from models import Item, ItemType, ItemStatus, ItemMatch, MatchStatus
 from scoring import calculate_match_score, qualifies_for_persistence
 
@@ -158,9 +159,13 @@ def run_matching_batch(batch_engine=None):
                 ).returning(ItemMatch.id)
                 upserted += len(session.scalars(upsert_stmt).all())
 
+    # The purge cascades to ItemImage rows. Check files only after that transaction commits.
+    images_removed = remove_orphan_item_images(ITEM_IMAGE_DIR, batch_engine)
     logger.info(
-        "Matching completed: lost=%d candidates=%d upserted=%d expired=%d purged=%d elapsed=%.2fs",
-        len(lost_items), candidates_scored, upserted, expired, purged, monotonic() - started,
+        "Matching completed: lost=%d candidates=%d upserted=%d expired=%d purged=%d "
+        "images_removed=%d elapsed=%.2fs",
+        len(lost_items), candidates_scored, upserted, expired, purged, images_removed,
+        monotonic() - started,
     )
 
 
