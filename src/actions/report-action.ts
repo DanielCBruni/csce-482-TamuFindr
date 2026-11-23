@@ -55,22 +55,22 @@ export async function createItemReport(data: CreateReportInput) {
   }
 
   if (data.itemKindId) {
-  const itemKind = await prisma.itemKind.findFirst({
-    where: {
-      id: data.itemKindId,
-      categoryId: data.categoryId,
-    },
-    select: {
-      id: true,
-    },
-  });
+    const itemKind = await prisma.itemKind.findFirst({
+      where: {
+        id: data.itemKindId,
+        categoryId: data.categoryId,
+      },
+      select: {
+        id: true,
+      },
+    });
 
-  if (!itemKind) {
-    return {
-      success: false,
-      error: 'Selected item type does not belong to the selected category.',
-    };
-  }
+    if (!itemKind) {
+      return {
+        success: false,
+        error: 'Selected item type does not belong to the selected category.',
+      };
+    }
   }
 
   try {

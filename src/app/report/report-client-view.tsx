@@ -21,7 +21,13 @@ type Props = {
   colors: PrimaryColor[];
 };
 
-export default function ReportClientView({ categories, itemKinds, locations, colors, conditions }: Props) {
+export default function ReportClientView({
+  categories,
+  itemKinds,
+  locations,
+  colors,
+  conditions,
+}: Props) {
   // 1. Controls opening/closing ItemFormModal
   const [formModalMode, setFormModalMode] = useState<'lost' | null>(null);
 

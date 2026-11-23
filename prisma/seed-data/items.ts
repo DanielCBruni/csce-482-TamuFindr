@@ -17,8 +17,7 @@ export const items = [
     id: 'seed-found-black-water-bottle',
     type: 'FOUND',
     title: 'Black Water Bottle',
-    description:
-      'Black Hydro Flask with a dent near the bottom, found near the study tables.',
+    description: 'Black Hydro Flask with a dent near the bottom, found near the study tables.',
     primaryColor: 'BLACK',
     brand: 'hydro flask',
     condition: 'GOOD',
@@ -32,8 +31,7 @@ export const items = [
     id: 'seed-lost-blue-backpack',
     type: 'LOST',
     title: 'Blue JanSport Backpack',
-    description:
-      'Navy backpack with a yellow duck keychain on the front zipper.',
+    description: 'Navy backpack with a yellow duck keychain on the front zipper.',
     primaryColor: 'BLUE',
     secondaryColor: 'YELLOW',
     brand: 'jansport',
@@ -48,8 +46,7 @@ export const items = [
     id: 'seed-found-blue-backpack',
     type: 'FOUND',
     title: 'Navy Backpack with Duck Keychain',
-    description:
-      'JanSport backpack with a yellow duck keychain, left on a bench.',
+    description: 'JanSport backpack with a yellow duck keychain, left on a bench.',
     primaryColor: 'BLUE',
     secondaryColor: 'YELLOW',
     brand: 'jansport',
@@ -64,8 +61,7 @@ export const items = [
     id: 'seed-lost-keys',
     type: 'LOST',
     title: 'Keys on a Red Aggie Lanyard',
-    description:
-      'Three silver keys and a black car fob on a red Texas A&M lanyard.',
+    description: 'Three silver keys and a black car fob on a red Texas A&M lanyard.',
     primaryColor: 'RED',
     secondaryColor: 'SILVER',
     condition: 'GOOD',
@@ -79,8 +75,7 @@ export const items = [
     id: 'seed-found-keys',
     type: 'FOUND',
     title: 'Aggie Lanyard with Keys and Car Fob',
-    description:
-      'Red Texas A&M lanyard holding three silver keys and a black car fob.',
+    description: 'Red Texas A&M lanyard holding three silver keys and a black car fob.',
     primaryColor: 'RED',
     secondaryColor: 'SILVER',
     condition: 'GOOD',
@@ -107,8 +102,7 @@ export const items = [
     id: 'seed-lost-white-headphones',
     type: 'LOST',
     title: 'White Sony Headphones',
-    description:
-      'White over-ear headphones in a gray zippered carrying case.',
+    description: 'White over-ear headphones in a gray zippered carrying case.',
     primaryColor: 'WHITE',
     secondaryColor: 'GRAY',
     brand: 'sony',
@@ -123,8 +117,7 @@ export const items = [
     id: 'seed-found-green-hoodie',
     type: 'FOUND',
     title: 'Green Nike Hoodie',
-    description:
-      'Size medium green pullover hoodie left in the bleachers.',
+    description: 'Size medium green pullover hoodie left in the bleachers.',
     primaryColor: 'GREEN',
     brand: 'nike',
     condition: 'GOOD',
@@ -138,8 +131,7 @@ export const items = [
     id: 'seed-found-pink-calculator',
     type: 'FOUND',
     title: 'Pink TI-84 Calculator',
-    description:
-      'Pink graphing calculator with a small scratch on the slide cover.',
+    description: 'Pink graphing calculator with a small scratch on the slide cover.',
     primaryColor: 'PINK',
     brand: 'texas instruments',
     condition: 'GOOD',

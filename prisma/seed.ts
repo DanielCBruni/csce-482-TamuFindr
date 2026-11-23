@@ -83,13 +83,7 @@ async function main() {
   console.log('Seeding items...');
 
   for (const item of items) {
-    const {
-      userEmail,
-      categoryName,
-      itemKindSlug,
-      locationName,
-      ...itemData
-    } = item;
+    const { userEmail, categoryName, itemKindSlug, locationName, ...itemData } = item;
 
     const relations = {
       submitter: {
