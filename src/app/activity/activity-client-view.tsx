@@ -3,7 +3,11 @@
 import { useState } from 'react';
 import ItemModal, { type ItemModalData } from '@/components/item_modal/item_modal';
 import Button from '@/components/ui/button';
-import EditDescription from '@/components/edit_description/edit_description';
+import { useRouter } from 'next/navigation';
+import ItemFormModal, {
+  type EditableReport,
+  type ItemFormModalProps,
+} from '@/components/item_form_modal/item_form_modal';
 
 const statusPillClasses: Record<ItemModalData['status'], string> = {
   open: 'border-slate-200 bg-white text-slate-700',
@@ -14,7 +18,21 @@ const statusPillClasses: Record<ItemModalData['status'], string> = {
   reported: 'border-slate-200 bg-white text-slate-700',
 };
 
-export default function ActivityClientView({ activityItems }: { activityItems: ItemModalData[] }) {
+export default function ActivityClientView({
+  activityItems,
+  editableReports,
+  formOptions,
+}: {
+  activityItems: ItemModalData[];
+  editableReports: Record<string, EditableReport>;
+  formOptions: Pick<
+    ItemFormModalProps,
+    'categories' | 'itemKinds' | 'locations' | 'colors' | 'conditions'
+  >;
+}) {
+  const router = useRouter();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [selectedItem, setSelectedItem] = useState<ItemModalData | null>(null);
 
   const alertItem = activityItems.find((item) => item.status === 'possible-match');
@@ -126,20 +144,48 @@ export default function ActivityClientView({ activityItems }: { activityItems: I
         </section>
       </div>
 
+      {saved && <p role="status">Report updated successfully.</p>}
+      {editingId && editableReports[editingId] && (
+        <ItemFormModal
+          key={editingId}
+          mode="lost"
+          open={true}
+          editItemId={editingId}
+          initialValues={editableReports[editingId]}
+          {...formOptions}
+          onClose={() => setEditingId(null)}
+          onSuccess={() => {
+            setEditingId(null);
+            setSaved(true);
+            router.refresh();
+          }}
+        />
+      )}
       {selectedItem && (
         <ItemModal
           isOpen={true}
           item={selectedItem}
           mode="activity"
           descriptionContent={
-            <EditDescription
-              key={selectedItem.itemId}
-              itemId={selectedItem.itemId}
-              description={selectedItem.description}
-              onSaved={(description) =>
-                setSelectedItem((item) => (item ? { ...item, description } : null))
-              }
-            />
+            <div>
+              <p className="whitespace-pre-wrap break-words text-[var(--text-muted)]">
+                {selectedItem.description || 'No description provided.'}
+              </p>
+              {editableReports[selectedItem.itemId] && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="mt-3"
+                  onClick={() => {
+                    setEditingId(selectedItem.itemId);
+                    setSelectedItem(null);
+                    setSaved(false);
+                  }}
+                >
+                  Edit report
+                </Button>
+              )}
+            </div>
           }
           onClose={() => setSelectedItem(null)}
         />

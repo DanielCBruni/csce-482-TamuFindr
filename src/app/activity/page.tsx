@@ -1,5 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/auth/guard';
+import { PrimaryColor, ItemCondition } from '@/generated/prisma/enums';
+import type { EditableReport } from '@/components/item_form_modal/item_form_modal';
 import type { ItemStatus } from '@/generated/prisma/enums';
 import type { ItemModalData } from '@/components/item_modal/item_modal';
 import ActivityClientView from './activity-client-view';
@@ -29,6 +31,15 @@ export default async function ActivityPage() {
     select: {
       id: true,
       title: true,
+      categoryId: true,
+      itemKindId: true,
+      locationId: true,
+      incidentDate: true,
+      primaryColor: true,
+      secondaryColor: true,
+      brand: true,
+      condition: true,
+      softDeletedAt: true,
       type: true,
       status: true,
       description: true,
@@ -57,5 +68,42 @@ export default async function ActivityPage() {
     itemType: item.category.name,
   }));
 
-  return <ActivityClientView activityItems={activityItems} />;
+  const [categories, itemKinds, locations] = await Promise.all([
+    prisma.category.findMany({ orderBy: { name: 'asc' } }),
+    prisma.itemKind.findMany({ orderBy: { name: 'asc' } }),
+    prisma.location.findMany({ orderBy: { name: 'asc' } }),
+  ]);
+  const editableReports: Record<string, EditableReport> = Object.fromEntries(
+    items
+      .filter((item) => !item.softDeletedAt)
+      .map((item) => [
+        item.id,
+        {
+          title: item.title,
+          categoryId: item.categoryId,
+          itemKindId: item.itemKindId,
+          description: item.description ?? '',
+          locationId: item.locationId,
+          locationAdditional: item.locationExtra ?? '',
+          incidentDate: item.incidentDate.toISOString().slice(0, 10),
+          primaryColor: item.primaryColor,
+          secondaryColor: item.secondaryColor,
+          brand: item.brand,
+          itemCondition: item.condition,
+        },
+      ]),
+  );
+  return (
+    <ActivityClientView
+      activityItems={activityItems}
+      editableReports={editableReports}
+      formOptions={{
+        categories,
+        itemKinds,
+        locations,
+        colors: Object.values(PrimaryColor),
+        conditions: Object.values(ItemCondition),
+      }}
+    />
+  );
 }

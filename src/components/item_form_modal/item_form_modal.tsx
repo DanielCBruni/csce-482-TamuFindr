@@ -1,13 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import Button from '@/components/ui/button';
+import { updateLostReport } from '@/actions/update-lost-report';
+import type { CreateReportInput } from '@/actions/report-action';
 import { createItemReport } from '../../actions/report-action';
 import type { Category, Location, ItemKind } from '../../generated/prisma/browser';
 import type { PrimaryColor, ItemCondition } from '../../generated/prisma/browser';
 
-type ItemFormModalProps = {
+export type EditableReport = Omit<CreateReportInput, 'type'>;
+
+export type ItemFormModalProps = {
+  editItemId?: string;
+  initialValues?: EditableReport;
   mode: 'lost' | 'found';
   categories: Category[];
   itemKinds: ItemKind[];
@@ -30,6 +36,8 @@ function RequiredIndicator() {
 
 export default function ItemFormModal({
   mode,
+  editItemId,
+  initialValues,
   categories,
   itemKinds,
   locations,
@@ -39,22 +47,32 @@ export default function ItemFormModal({
   onClose,
   onSuccess,
 }: ItemFormModalProps) {
-  const [title, setTitle] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [itemKindId, setItemKindId] = useState('');
-  const [description, setDescription] = useState('');
-  const [primaryColor, setPrimaryColor] = useState<PrimaryColor | ''>('');
-  const [secondaryColor, setSecondaryColor] = useState<PrimaryColor | ''>('');
-  const [brand, setBrand] = useState('');
-  const [condition, setCondition] = useState<ItemCondition | ''>('');
-  const [locationId, setLocationId] = useState('');
-  const [locationAdditional, setLocationAdditional] = useState('');
-  const [incidentDate, setIncidentDate] = useState('');
+  const [title, setTitle] = useState(initialValues?.title ?? '');
+  const [categoryId, setCategoryId] = useState(initialValues?.categoryId ?? '');
+  const [itemKindId, setItemKindId] = useState(initialValues?.itemKindId ?? '');
+  const [description, setDescription] = useState(initialValues?.description ?? '');
+  const [primaryColor, setPrimaryColor] = useState<PrimaryColor | ''>(
+    initialValues?.primaryColor ?? '',
+  );
+  const [secondaryColor, setSecondaryColor] = useState<PrimaryColor | ''>(
+    initialValues?.secondaryColor ?? '',
+  );
+  const [brand, setBrand] = useState(initialValues?.brand ?? '');
+  const [condition, setCondition] = useState<ItemCondition | ''>(
+    initialValues?.itemCondition ?? '',
+  );
+  const [locationId, setLocationId] = useState(initialValues?.locationId ?? '');
+  const [locationAdditional, setLocationAdditional] = useState(
+    initialValues?.locationAdditional ?? '',
+  );
+  const [incidentDate, setIncidentDate] = useState(initialValues?.incidentDate ?? '');
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
   // Validation and Status States
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const submitting = useRef(false);
 
   if (!open) return null;
 
@@ -76,6 +94,7 @@ export default function ItemFormModal({
 
   // Pure dismiss handler (Cancel button, backdrop click)
   function handleDismiss() {
+    if (submitting.current) return;
     resetForm();
     onClose();
   }
@@ -135,12 +154,13 @@ export default function ItemFormModal({
   async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!validateForm()) return;
+    if (submitting.current || !validateForm()) return;
+    submitting.current = true;
 
     setIsSubmitting(true);
 
     // Call Server Action
-    const result = await createItemReport({
+    const data: CreateReportInput = {
       type: mode === 'lost' ? 'LOST' : 'FOUND',
       title,
       categoryId,
@@ -153,19 +173,28 @@ export default function ItemFormModal({
       locationId,
       locationAdditional,
       incidentDate,
-    });
+    };
 
-    setIsSubmitting(false);
+    try {
+      const result = editItemId
+        ? await updateLostReport(editItemId, data)
+        : await createItemReport(data);
 
-    if (!result.success) {
-      setError(result.error || 'Failed to submit report.');
-      return;
+      if (!result.success) {
+        setError(result.error || 'Failed to submit report.');
+        return;
+      }
+
+      const submittedTitle = title;
+      resetForm();
+      onClose();
+      onSuccess(submittedTitle);
+    } catch {
+      setError('Unable to save your report. Please try again.');
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
     }
-
-    const submittedTitle = title;
-    resetForm();
-    onClose();
-    onSuccess(submittedTitle);
   }
 
   const isLost = mode === 'lost';
@@ -191,7 +220,7 @@ export default function ItemFormModal({
         <header className="flex items-center justify-between gap-3 border-b border-[var(--surface-border)] px-4 py-3 sm:gap-5 sm:px-6 sm:py-4">
           <div>
             <p className="m-0 text-[12px] font-bold uppercase tracking-[0.1em] text-accent">
-              {isLost ? 'Report lost item' : 'Report found item'}
+              {editItemId ? 'Edit lost report' : isLost ? 'Report lost item' : 'Report found item'}
             </p>
             <h2
               className="mt-0 text-2xl font-bold text-[var(--text-primary)] sm:text-[30px]"
@@ -215,48 +244,55 @@ export default function ItemFormModal({
           onSubmit={handleSubmit}
           className="flex max-h-[calc(100dvh-88px)] flex-col overflow-y-auto sm:max-h-[calc(100dvh-120px)]"
         >
-          <div className="grid gap-4 p-4 sm:gap-5 sm:p-5 md:grid-cols-[0.7fr_1.3fr]">
-            <div className="flex flex-col items-center justify-center">
-              <div className="w-full max-w-[260px] overflow-hidden rounded-[14px] border border-slate-200 bg-[var(--surface-subtle)]">
-                {photoPreview ? (
-                  <Image
-                    src={photoPreview}
-                    alt="Selected item preview"
-                    width={260}
-                    height={347}
-                    unoptimized
-                    className="aspect-[3/4] w-full object-cover"
+          <fieldset
+            disabled={isSubmitting}
+            className={`grid gap-4 p-4 sm:gap-5 sm:p-5 ${editItemId ? '' : 'md:grid-cols-[0.7fr_1.3fr]'}`}
+          >
+            {!editItemId && (
+              <div className="flex flex-col items-center justify-center">
+                <div className="w-full max-w-[260px] overflow-hidden rounded-[14px] border border-slate-200 bg-[var(--surface-subtle)]">
+                  {photoPreview ? (
+                    <Image
+                      src={photoPreview}
+                      alt="Selected item preview"
+                      width={260}
+                      height={347}
+                      unoptimized
+                      className="aspect-[3/4] w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-3 text-[var(--text-primary)]">
+                      <span aria-hidden="true" className="text-[40px]">
+                        ▧
+                      </span>
+                      <p className="text-sm">Photo preview</p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-3 w-full max-w-[260px]">
+                  <label htmlFor="item-photo" className="sr-only">
+                    Add photo
+                  </label>
+                  <input
+                    id="item-photo"
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoChange}
+                    className="block w-full cursor-pointer rounded-xl border border-slate-300 bg-[var(--surface-subtle)] px-3 py-2.5 text-sm text-primary-muted file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-100"
                   />
-                ) : (
-                  <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-3 text-[var(--text-primary)]">
-                    <span aria-hidden="true" className="text-[40px]">
-                      ▧
-                    </span>
-                    <p className="text-sm">Photo preview</p>
-                  </div>
-                )}
+                </div>
               </div>
-
-              <div className="mt-3 w-full max-w-[260px]">
-                <label htmlFor="item-photo" className="sr-only">
-                  Add photo
-                </label>
-                <input
-                  id="item-photo"
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoChange}
-                  className="block w-full cursor-pointer rounded-xl border border-slate-300 bg-[var(--surface-subtle)] px-3 py-2.5 text-sm text-primary-muted file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                />
-              </div>
-            </div>
-
+            )}
             <section className="flex min-w-0 flex-col gap-3">
               <p className="text-sm text-[var(--text-muted)]">
                 Fields marked <RequiredIndicator /> are required. All other fields are optional.
               </p>
               {error && (
-                <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-3 text-sm text-[var(--danger-text)]">
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-3 text-sm text-[var(--danger-text)]"
+                >
                   {error}
                 </div>
               )}
@@ -512,7 +548,7 @@ export default function ItemFormModal({
                 />
               </div>
             </section>
-          </div>
+          </fieldset>
 
           <footer className="flex flex-col gap-3 border-t border-slate-200 px-4 pb-4 pt-3 sm:flex-row sm:justify-end sm:px-6 sm:pb-5 sm:pt-4">
             <Button variant="secondary" type="button" onClick={handleDismiss} buttonName="Cancel" />
@@ -520,7 +556,11 @@ export default function ItemFormModal({
               type="submit"
               disabled={isSubmitting}
               buttonName={
-                isSubmitting ? 'Submitting...' : `Report ${isLost ? 'Lost' : 'Found'} Item`
+                isSubmitting
+                  ? 'Saving...'
+                  : editItemId
+                    ? 'Save changes'
+                    : `Report ${isLost ? 'Lost' : 'Found'} Item`
               }
             />
           </footer>
