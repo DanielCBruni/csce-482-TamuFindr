@@ -1,6 +1,10 @@
 import 'server-only';
 
-import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
+import {
+  BedrockRuntimeClient,
+  InvokeModelCommand,
+  ValidationException,
+} from '@aws-sdk/client-bedrock-runtime';
 import sharp from 'sharp';
 
 let client: BedrockRuntimeClient | undefined;
@@ -9,16 +13,22 @@ export async function embedItemImage(webp: Buffer) {
   const modelId = process.env.BEDROCK_IMAGE_EMBEDDING_MODEL_ID?.trim();
   if (!modelId) return undefined;
 
+  const token = process.env.AWS_BEARER_TOKEN_BEDROCK?.trim();
+  const region = process.env.AWS_REGION?.trim();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    const region = process.env.AWS_REGION?.trim();
     const dimensions = Number(process.env.BEDROCK_IMAGE_EMBEDDING_DIMENSIONS ?? '1024');
-    if (!region || ![256, 384, 1024].includes(dimensions)) {
+    if (!token || !region || ![256, 384, 1024].includes(dimensions)) {
       throw new Error('InvalidEmbeddingConfiguration');
     }
 
     const jpeg = await sharp(webp).flatten({ background: '#ffffff' }).jpeg().toBuffer();
-    client ??= new BedrockRuntimeClient({ region, maxAttempts: 1 });
+    client ??= new BedrockRuntimeClient({
+      region,
+      maxAttempts: 1,
+      token: { token },
+      authSchemePreference: ['httpBearerAuth'],
+    });
     const controller = new AbortController();
     const deadline = new Promise<never>((_, reject) => {
       timeout = setTimeout(() => {
@@ -59,7 +69,19 @@ export async function embedItemImage(webp: Buffer) {
         : error instanceof Error
           ? error.name
           : 'UnknownError';
-    console.warn('Item photo embedding failed', { modelId, category });
+    console.warn('Item photo embedding failed', {
+      modelId,
+      region,
+      category,
+      ...(error instanceof ValidationException &&
+        token && {
+          requestId: error.$metadata.requestId,
+          detail: error.message
+            .replaceAll(token, '[redacted]')
+            .replace(/[A-Za-z0-9+/=]{80,}/g, '[redacted]')
+            .slice(0, 500),
+        }),
+    });
     return undefined;
   } finally {
     clearTimeout(timeout);

@@ -151,14 +151,23 @@ BEDROCK_IMAGE_EMBEDDING_DIMENSIONS=1024
 
 The initial implementation uses the Titan Multimodal Embeddings request format
 and supports 256, 384, or 1024 dimensions. Confirm model access in the selected
-region and outbound HTTPS access from the app container. Scope the app identity's
-`bedrock:InvokeModel` permission to the selected model ARN. Use workload
-credentials where available. Otherwise inject `AWS_ACCESS_KEY_ID` and
-`AWS_SECRET_ACCESS_KEY` securely, with `AWS_SESSION_TOKEN` for temporary
-credentials. The SDK uses its default Node.js credential chain.
+region and outbound HTTPS access from the app container. Set
+`AWS_BEARER_TOKEN_BEDROCK` in your local `.env.local` and in the deployment
+host's `.env.production` to the Bedrock API key issued by the AWS account
+that runs inference. The key must authorize invocation of the configured
+model. Use the key's region for `AWS_REGION` if the key is region-scoped.
+Compose passes the key to the app container at runtime. Recreate the app
+container after rotating or replacing the key.
 
 After deploying, submit a photo and verify the corresponding `ItemImage` row
 has the configured model ID and vector length. Check application logs for
 embedding failures. Failed inference leaves the photo available with empty
 embedding fields. Clear the model ID and recreate the app container to disable
 inference. Existing photos are kept on the current volume and are not backfilled.
+
+The matching job blends attribute and image scores using
+`MATCH_ATTRIBUTE_WEIGHT` (default `0.80`) and `MATCH_IMAGE_WEIGHT` (default
+`0.20`) from `.env.production`. Set the image weight to `0` for
+attribute-only scoring. Set `MATCH_LOG_LEVEL=DEBUG` to see per-pair scores in
+`journalctl -u tamufindr-matching.service`. Apply the image embedding migration
+before deploying the rebuilt matching image.

@@ -7,11 +7,15 @@ from time import monotonic
 from sqlalchemy import create_engine, delete, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import make_url
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
-from config import DATABASE_URL, ITEM_IMAGE_DIR, MAX_INCIDENT_DAYS_DIFF, SCORE_THRESHOLD
+from config import (
+    DATABASE_URL, ITEM_IMAGE_DIR, MAX_INCIDENT_DAYS_DIFF,
+    MATCH_ATTRIBUTE_WEIGHT, MATCH_IMAGE_WEIGHT, MATCH_LOG_LEVEL,
+)
 from image_cleanup import remove_orphan_item_images
-from models import Item, ItemType, ItemStatus, ItemMatch, MatchStatus
+from image_similarity import image_similarity
+from models import ItemImage, Item, ItemType, ItemStatus, ItemMatch, MatchStatus
 from scoring import calculate_match_score, qualifies_for_persistence
 
 logger = logging.getLogger(__name__)
@@ -19,11 +23,33 @@ logger = logging.getLogger(__name__)
 MATCHING_LOCK_KEY = 0x54414D5546494E44
 
 
+def blend_scores(
+    attribute_score: float, image_score: float | None, attribute_weight: float, image_weight: float,
+) -> float:
+    if image_score is None or image_weight == 0:
+        return attribute_score
+    # Normalize before summing to avoid overflow for very large finite weights.
+    scale = max(attribute_weight, image_weight)
+    attribute_weight /= scale
+    image_weight /= scale
+    return (attribute_weight * attribute_score + image_weight * image_score) / (
+        attribute_weight + image_weight
+    )
+
+
 def run_matching_batch(batch_engine=None):
     if batch_engine is None:
         database_url = make_url(DATABASE_URL).set(drivername="postgresql+psycopg")
         database_url = database_url.difference_update_query(["schema"])
         batch_engine = create_engine(database_url, echo=False, hide_parameters=True)
+
+    load_options = [joinedload(Item.location)]
+    if MATCH_IMAGE_WEIGHT:
+        load_options.append(
+            selectinload(Item.images.and_(ItemImage.isPrimary.is_(True))).load_only(
+                ItemImage.embedding, ItemImage.embeddingModel,
+            )
+        )
 
     started = monotonic()
     upserted = 0
@@ -56,7 +82,7 @@ def run_matching_batch(batch_engine=None):
 
         lost_items = session.scalars(
             select(Item)
-            .options(joinedload(Item.location))
+            .options(*load_options)
             .where(Item.type == ItemType.LOST, Item.status == ItemStatus.OPEN)
         ).all()
         logger.info("Loaded %d OPEN lost items for processing.", len(lost_items))
@@ -88,7 +114,7 @@ def run_matching_batch(batch_engine=None):
             max_date = lost.incidentDate + timedelta(days=MAX_INCIDENT_DAYS_DIFF)
             candidates = session.scalars(
                 select(Item)
-                .options(joinedload(Item.location))
+                .options(*load_options)
                 .where(
                     Item.type == ItemType.FOUND,
                     Item.status == ItemStatus.OPEN,
@@ -101,8 +127,29 @@ def run_matching_batch(batch_engine=None):
             qualifying_ids = []
             candidates_scored += len(candidates)
             for found in candidates:
-                final_score, details = calculate_match_score(lost, found)
-                if qualifies_for_persistence(final_score, details):
+                attribute_score, details = calculate_match_score(lost, found)
+                image_score = None
+                if MATCH_IMAGE_WEIGHT and details["eligible"] and lost.images and found.images:
+                    left, right = lost.images[0], found.images[0]
+                    image_score = image_similarity(
+                        left.embedding, right.embedding, left.embeddingModel, right.embeddingModel,
+                    )
+                final_score = blend_scores(
+                    attribute_score, image_score, MATCH_ATTRIBUTE_WEIGHT, MATCH_IMAGE_WEIGHT,
+                )
+                details.update(
+                    combinedAlgorithmVersion="v1",
+                    attributeScore=attribute_score,
+                    imageScore=image_score,
+                    finalScore=final_score,
+                    imageScoreUsed=image_score is not None,
+                )
+                qualifies = qualifies_for_persistence(final_score, details)
+                logger.debug(
+                    "Match scored: lost=%s found=%s attribute=%s image=%s final=%s qualifies=%s",
+                    lost.id, found.id, attribute_score, image_score, final_score, qualifies,
+                )
+                if qualifies:
                     qualifying_ids.append(found.id)
                     matches_to_upsert.append({
                         "id": f"cuid_{uuid.uuid4().hex[:20]}",
@@ -114,19 +161,6 @@ def run_matching_batch(batch_engine=None):
                         "createdAt": now,
                         "updatedAt": now,
                     })
-                # if final_score >= SCORE_THRESHOLD:
-                # if details["eligible"] and final_score >= SCORE_THRESHOLD:
-                #     qualifying_ids.append(found.id)
-                #     matches_to_upsert.append({
-                #         "id": f"cuid_{uuid.uuid4().hex[:20]}",
-                #         "lostItemId": lost.id,
-                #         "potentialMatchId": found.id,
-                #         "score": final_score,
-                #         "scoreDetails": details,
-                #         "status": MatchStatus.PENDING,
-                #         "createdAt": now,
-                #         "updatedAt": now,
-                #     })
 
             # This covers score drops and changes to category/date filters.
             result = session.execute(
@@ -171,7 +205,7 @@ def run_matching_batch(batch_engine=None):
 
 if __name__ == "__main__":
     logging.basicConfig(
-        level=logging.INFO,
+        level=MATCH_LOG_LEVEL,
         format="%(asctime)s %(levelname)s %(message)s",
         stream=sys.stdout,
     )

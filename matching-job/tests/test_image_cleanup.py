@@ -36,7 +36,7 @@ class ItemImageCleanupTests(unittest.TestCase):
         symlink = self.directory / f"{uuid4()}.webp"
         symlink.symlink_to(referenced)
         with Session(self.engine) as session, session.begin():
-            session.add(ItemImage(id="referenced", imageKey=referenced.name))
+            session.add(ItemImage(id="referenced", imageKey=referenced.name, itemId="fixture", isPrimary=True))
 
         self.assertEqual(remove_orphan_item_images(self.directory, self.engine), 1)
         self.assertFalse(orphan.exists())

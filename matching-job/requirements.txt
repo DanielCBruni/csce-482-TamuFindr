@@ -1,5 +1,6 @@
 geographiclib==2.1
 geopy==2.5.0
+numpy==2.4.6
 psycopg==3.3.6
 psycopg-binary==3.3.6
 python-dotenv==1.2.4
