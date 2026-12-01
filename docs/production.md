@@ -115,6 +115,19 @@ sudo systemctl status tamufindr-matching.service
 sudo systemctl start tamufindr-matching.timer
 ```
 
+## Reload and Restart the timer
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl restart tamufindr-matching.timer
+```
+
+## Verify the schedule
+
+```sh
+sudo systemctl list-timers tamufindr-matching.timer
+```
+
 ## Stopping Production
 
 Stop the matching timer before stopping the containers. `down` preserves the
