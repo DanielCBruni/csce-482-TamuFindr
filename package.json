@@ -20,6 +20,7 @@
     "docker:down": "docker compose down"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1181.0",
     "@better-auth/prisma-adapter": "^1.7.12",
     "@better-auth/sso": "^1.7.12",
     "@prisma/adapter-pg": "^7.10.0",

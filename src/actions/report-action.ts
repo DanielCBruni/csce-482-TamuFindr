@@ -1,6 +1,7 @@
 // @/actions/report-actions.ts
 'use server';
 
+import { embedItemImage } from '@/lib/item-image-embedding';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@/generated/prisma/client';
 import { AuthorizationError, requireAdmin, requireUser } from '@/lib/auth/guard';
@@ -91,9 +92,12 @@ export async function createItemReport(data: CreateReportInput, attachment?: For
   }
 
   let imageKey: string | undefined;
+  let embedding: Awaited<ReturnType<typeof embedItemImage>>;
   if (photo) {
     try {
-      imageKey = await storeItemImage(await normalizeItemPhoto(photo));
+      const bytes = await normalizeItemPhoto(photo);
+      imageKey = await storeItemImage(bytes);
+      embedding = await embedItemImage(bytes);
     } catch (error) {
       if (error instanceof InvalidItemPhotoError) return { success: false, error: error.message };
       console.error('Failed to store item photo:', error);
@@ -118,7 +122,7 @@ export async function createItemReport(data: CreateReportInput, attachment?: For
         secondaryColor: data.secondaryColor || null,
         brand: data.brand || null,
         condition: data.itemCondition,
-        ...(imageKey && { images: { create: { imageKey, isPrimary: true } } }),
+        ...(imageKey && { images: { create: { imageKey, isPrimary: true, ...embedding } } }),
       },
     });
 

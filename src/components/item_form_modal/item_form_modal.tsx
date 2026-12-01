@@ -14,6 +14,7 @@ export type EditableReport = Omit<CreateReportInput, 'type'>;
 
 export type ItemFormModalProps = {
   editItemId?: string;
+  existingPhotoUrl?: string;
   initialValues?: EditableReport;
   mode: 'lost' | 'found';
   categories: Pick<Category, 'id' | 'name'>[];
@@ -38,6 +39,7 @@ function RequiredIndicator() {
 export default function ItemFormModal({
   mode,
   editItemId,
+  existingPhotoUrl,
   initialValues,
   categories,
   itemKinds,
@@ -68,6 +70,7 @@ export default function ItemFormModal({
   );
   const [incidentDate, setIncidentDate] = useState(initialValues?.incidentDate ?? '');
   const [photo, setPhoto] = useState<{ file: File; previewUrl: string | null } | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
 
   // Validation and Status States
@@ -80,6 +83,8 @@ export default function ItemFormModal({
   useEffect(() => {
     if (photoPreview) return () => URL.revokeObjectURL(photoPreview);
   }, [photoPreview]);
+
+  const visiblePhoto = photo ? photoPreview : removePhoto ? null : existingPhotoUrl;
 
   if (!open) return null;
 
@@ -101,6 +106,7 @@ export default function ItemFormModal({
     setLocationAdditional('');
     setIncidentDate('');
     clearPhoto();
+    setRemovePhoto(false);
     setError(null);
   }
 
@@ -193,9 +199,12 @@ export default function ItemFormModal({
       if (photo) {
         attachment = new FormData();
         attachment.set('photo', photo.file);
+      } else if (removePhoto) {
+        attachment = new FormData();
+        attachment.set('removePhoto', 'true');
       }
       const result = editItemId
-        ? await updateLostReport(editItemId, data)
+        ? await updateLostReport(editItemId, data, attachment)
         : await createItemReport(data, attachment);
 
       if (!result.success) {
@@ -265,64 +274,63 @@ export default function ItemFormModal({
         >
           <fieldset
             disabled={isSubmitting}
-            className={`grid gap-4 p-4 sm:gap-5 sm:p-5 ${editItemId ? '' : 'md:grid-cols-[0.7fr_1.3fr]'}`}
+            className={`grid gap-4 p-4 sm:gap-5 sm:p-5 md:grid-cols-[0.7fr_1.3fr]`}
           >
-            {!editItemId && (
-              <div className="flex flex-col items-center justify-center">
-                <div className="w-full max-w-[260px] overflow-hidden rounded-[14px] border border-slate-200 bg-[var(--surface-subtle)]">
-                  {photoPreview ? (
-                    <Image
-                      src={photoPreview}
-                      alt="Selected item preview"
-                      width={260}
-                      height={347}
-                      unoptimized
-                      className="aspect-[3/4] w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-3 text-[var(--text-primary)]">
-                      <span aria-hidden="true" className="text-[40px]">
-                        ▧
-                      </span>
-                      <p className="text-sm">Photo preview</p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-3 w-full max-w-[260px]">
-                  <label htmlFor="item-photo" className="text-sm font-bold">
-                    Photo (optional)
-                  </label>
-                  <p id="item-photo-hint" className="mb-1 text-sm text-[var(--text-muted)]">
-                    JPEG, PNG, or WebP, up to 5 MB.
-                  </p>
-                  <input
-                    ref={photoInput}
-                    id="item-photo"
-                    type="file"
-                    accept={ITEM_PHOTO_ACCEPT}
-                    aria-describedby="item-photo-hint"
-                    disabled={isSubmitting}
-                    onChange={handlePhotoChange}
-                    className="block w-full cursor-pointer rounded-xl border border-slate-300 bg-[var(--surface-subtle)] px-3 py-2.5 text-sm text-primary-muted file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-100"
+            <div className="flex flex-col items-center justify-center">
+              <div className="w-full max-w-[260px] overflow-hidden rounded-[14px] border border-slate-200 bg-[var(--surface-subtle)]">
+                {visiblePhoto ? (
+                  <Image
+                    src={visiblePhoto}
+                    alt="Selected item preview"
+                    width={260}
+                    height={347}
+                    unoptimized
+                    className="aspect-[3/4] w-full object-cover"
                   />
-                  {photo && (
-                    <Button
-                      variant="unstyled"
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => {
-                        clearPhoto();
-                        setError(null);
-                      }}
-                      className="mt-2 text-sm font-semibold text-primary underline"
-                    >
-                      Remove photo
-                    </Button>
-                  )}
-                </div>
+                ) : (
+                  <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-3 text-[var(--text-primary)]">
+                    <span aria-hidden="true" className="text-[40px]">
+                      ▧
+                    </span>
+                    <p className="text-sm">Photo preview</p>
+                  </div>
+                )}
               </div>
-            )}
+
+              <div className="mt-3 w-full max-w-[260px]">
+                <label htmlFor="item-photo" className="text-sm font-bold">
+                  Photo (optional)
+                </label>
+                <p id="item-photo-hint" className="mb-1 text-sm text-[var(--text-muted)]">
+                  JPEG, PNG, or WebP, up to 5 MB.
+                </p>
+                <input
+                  ref={photoInput}
+                  id="item-photo"
+                  type="file"
+                  accept={ITEM_PHOTO_ACCEPT}
+                  aria-describedby="item-photo-hint"
+                  disabled={isSubmitting}
+                  onChange={handlePhotoChange}
+                  className="block w-full cursor-pointer rounded-xl border border-slate-300 bg-[var(--surface-subtle)] px-3 py-2.5 text-sm text-primary-muted file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                />
+                {(photo || existingPhotoUrl) && (
+                  <Button
+                    variant="unstyled"
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      if (photo) clearPhoto();
+                      else setRemovePhoto(!removePhoto);
+                      setError(null);
+                    }}
+                    className="mt-2 text-sm font-semibold text-primary underline"
+                  >
+                    {photo ? 'Clear selected photo' : removePhoto ? 'Keep photo' : 'Remove photo'}
+                  </Button>
+                )}
+              </div>
+            </div>
             <section className="flex min-w-0 flex-col gap-3">
               <p className="text-sm text-[var(--text-muted)]">
                 Fields marked <RequiredIndicator /> are required. All other fields are optional.

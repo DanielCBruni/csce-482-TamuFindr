@@ -137,3 +137,28 @@ production database; adding `-v` would delete its volume.
 sudo systemctl stop tamufindr-matching.timer
 sudo docker compose --env-file .env.production down
 ```
+
+## Image embeddings
+
+Apply the Prisma migration before starting the new application image. To enable
+image embeddings, set these server-side values in the app's `.env.production`:
+
+```dotenv
+AWS_REGION=us-east-1
+BEDROCK_IMAGE_EMBEDDING_MODEL_ID=amazon.titan-embed-image-v1
+BEDROCK_IMAGE_EMBEDDING_DIMENSIONS=1024
+```
+
+The initial implementation uses the Titan Multimodal Embeddings request format
+and supports 256, 384, or 1024 dimensions. Confirm model access in the selected
+region and outbound HTTPS access from the app container. Scope the app identity's
+`bedrock:InvokeModel` permission to the selected model ARN. Use workload
+credentials where available. Otherwise inject `AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY` securely, with `AWS_SESSION_TOKEN` for temporary
+credentials. The SDK uses its default Node.js credential chain.
+
+After deploying, submit a photo and verify the corresponding `ItemImage` row
+has the configured model ID and vector length. Check application logs for
+embedding failures. Failed inference leaves the photo available with empty
+embedding fields. Clear the model ID and recreate the app container to disable
+inference. Existing photos are kept on the current volume and are not backfilled.

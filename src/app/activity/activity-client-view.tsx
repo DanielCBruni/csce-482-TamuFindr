@@ -151,6 +151,7 @@ export default function ActivityClientView({
           mode="lost"
           open={true}
           editItemId={editingId}
+          existingPhotoUrl={activityItems.find((item) => item.itemId === editingId)?.imageUrl}
           initialValues={editableReports[editingId]}
           {...formOptions}
           onClose={() => setEditingId(null)}
