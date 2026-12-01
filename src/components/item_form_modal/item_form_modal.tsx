@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Button from '@/components/ui/button';
 import { updateLostReport } from '@/actions/update-lost-report';
 import type { CreateReportInput } from '@/actions/report-action';
+import { ITEM_PHOTO_ACCEPT, ITEM_PHOTO_MAX_BYTES } from '@/lib/item-photo';
 import { createItemReport } from '../../actions/report-action';
 import type { Category, Location, ItemKind } from '../../generated/prisma/browser';
 import type { PrimaryColor, ItemCondition } from '../../generated/prisma/browser';
@@ -13,11 +14,12 @@ export type EditableReport = Omit<CreateReportInput, 'type'>;
 
 export type ItemFormModalProps = {
   editItemId?: string;
+  existingPhotoUrl?: string;
   initialValues?: EditableReport;
   mode: 'lost' | 'found';
-  categories: Category[];
-  itemKinds: ItemKind[];
-  locations: Location[];
+  categories: Pick<Category, 'id' | 'name'>[];
+  itemKinds: Pick<ItemKind, 'id' | 'name' | 'categoryId'>[];
+  locations: Pick<Location, 'id' | 'name'>[];
   colors: PrimaryColor[];
   conditions: ItemCondition[];
   open: boolean;
@@ -37,6 +39,7 @@ function RequiredIndicator() {
 export default function ItemFormModal({
   mode,
   editItemId,
+  existingPhotoUrl,
   initialValues,
   categories,
   itemKinds,
@@ -66,7 +69,9 @@ export default function ItemFormModal({
     initialValues?.locationAdditional ?? '',
   );
   const [incidentDate, setIncidentDate] = useState(initialValues?.incidentDate ?? '');
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<{ file: File; previewUrl: string | null } | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
 
   // Validation and Status States
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +79,19 @@ export default function ItemFormModal({
 
   const submitting = useRef(false);
 
+  const photoPreview = photo?.previewUrl;
+  useEffect(() => {
+    if (photoPreview) return () => URL.revokeObjectURL(photoPreview);
+  }, [photoPreview]);
+
+  const visiblePhoto = photo ? photoPreview : removePhoto ? null : existingPhotoUrl;
+
   if (!open) return null;
+
+  function clearPhoto() {
+    setPhoto(null);
+    if (photoInput.current) photoInput.current.value = '';
+  }
 
   function resetForm() {
     setTitle('');
@@ -88,7 +105,8 @@ export default function ItemFormModal({
     setLocationId('');
     setLocationAdditional('');
     setIncidentDate('');
-    setPhotoPreview(null);
+    clearPhoto();
+    setRemovePhoto(false);
     setError(null);
   }
 
@@ -101,6 +119,10 @@ export default function ItemFormModal({
 
   // Local Client-Side Validation
   function validateForm(): boolean {
+    if (photo && !photo.previewUrl) {
+      setError('Choose a non-empty photo of 5 MB or less.');
+      return false;
+    }
     if (!title.trim() || title.trim().length < 3) {
       setError('Title must be at least 3 characters.');
       return false;
@@ -139,16 +161,13 @@ export default function ItemFormModal({
   function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) {
-      setPhotoPreview(null);
+      clearPhoto();
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : null;
-      setPhotoPreview(result ?? URL.createObjectURL(file));
-    };
-    reader.readAsDataURL(file);
+    const validSize = file.size > 0 && file.size <= ITEM_PHOTO_MAX_BYTES;
+    setPhoto({ file, previewUrl: validSize ? URL.createObjectURL(file) : null });
+    setError(validSize ? null : 'Choose a non-empty photo of 5 MB or less.');
   }
 
   async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
@@ -176,9 +195,17 @@ export default function ItemFormModal({
     };
 
     try {
+      let attachment: FormData | undefined;
+      if (photo) {
+        attachment = new FormData();
+        attachment.set('photo', photo.file);
+      } else if (removePhoto) {
+        attachment = new FormData();
+        attachment.set('removePhoto', 'true');
+      }
       const result = editItemId
-        ? await updateLostReport(editItemId, data)
-        : await createItemReport(data);
+        ? await updateLostReport(editItemId, data, attachment)
+        : await createItemReport(data, attachment);
 
       if (!result.success) {
         setError(result.error || 'Failed to submit report.');
@@ -234,6 +261,7 @@ export default function ItemFormModal({
             type="button"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-subtle)] text-[26px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[var(--focus-ring)]"
             aria-label="Close report form"
+            disabled={isSubmitting}
             onClick={handleDismiss}
           >
             x
@@ -246,44 +274,63 @@ export default function ItemFormModal({
         >
           <fieldset
             disabled={isSubmitting}
-            className={`grid gap-4 p-4 sm:gap-5 sm:p-5 ${editItemId ? '' : 'md:grid-cols-[0.7fr_1.3fr]'}`}
+            className={`grid gap-4 p-4 sm:gap-5 sm:p-5 md:grid-cols-[0.7fr_1.3fr]`}
           >
-            {!editItemId && (
-              <div className="flex flex-col items-center justify-center">
-                <div className="w-full max-w-[260px] overflow-hidden rounded-[14px] border border-slate-200 bg-[var(--surface-subtle)]">
-                  {photoPreview ? (
-                    <Image
-                      src={photoPreview}
-                      alt="Selected item preview"
-                      width={260}
-                      height={347}
-                      unoptimized
-                      className="aspect-[3/4] w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-3 text-[var(--text-primary)]">
-                      <span aria-hidden="true" className="text-[40px]">
-                        ▧
-                      </span>
-                      <p className="text-sm">Photo preview</p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-3 w-full max-w-[260px]">
-                  <label htmlFor="item-photo" className="sr-only">
-                    Add photo
-                  </label>
-                  <input
-                    id="item-photo"
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePhotoChange}
-                    className="block w-full cursor-pointer rounded-xl border border-slate-300 bg-[var(--surface-subtle)] px-3 py-2.5 text-sm text-primary-muted file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-100"
+            <div className="flex flex-col items-center justify-center">
+              <div className="w-full max-w-[260px] overflow-hidden rounded-[14px] border border-slate-200 bg-[var(--surface-subtle)]">
+                {visiblePhoto ? (
+                  <Image
+                    src={visiblePhoto}
+                    alt="Selected item preview"
+                    width={260}
+                    height={347}
+                    unoptimized
+                    className="aspect-[3/4] w-full object-cover"
                   />
-                </div>
+                ) : (
+                  <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-3 text-[var(--text-primary)]">
+                    <span aria-hidden="true" className="text-[40px]">
+                      ▧
+                    </span>
+                    <p className="text-sm">Photo preview</p>
+                  </div>
+                )}
               </div>
-            )}
+
+              <div className="mt-3 w-full max-w-[260px]">
+                <label htmlFor="item-photo" className="text-sm font-bold">
+                  Photo (optional)
+                </label>
+                <p id="item-photo-hint" className="mb-1 text-sm text-[var(--text-muted)]">
+                  JPEG, PNG, or WebP, up to 5 MB.
+                </p>
+                <input
+                  ref={photoInput}
+                  id="item-photo"
+                  type="file"
+                  accept={ITEM_PHOTO_ACCEPT}
+                  aria-describedby="item-photo-hint"
+                  disabled={isSubmitting}
+                  onChange={handlePhotoChange}
+                  className="block w-full cursor-pointer rounded-xl border border-slate-300 bg-[var(--surface-subtle)] px-3 py-2.5 text-sm text-primary-muted file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:brightness-110 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                />
+                {(photo || existingPhotoUrl) && (
+                  <Button
+                    variant="unstyled"
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      if (photo) clearPhoto();
+                      else setRemovePhoto(!removePhoto);
+                      setError(null);
+                    }}
+                    className="mt-2 text-sm font-semibold text-primary underline"
+                  >
+                    {photo ? 'Clear selected photo' : removePhoto ? 'Keep photo' : 'Remove photo'}
+                  </Button>
+                )}
+              </div>
+            </div>
             <section className="flex min-w-0 flex-col gap-3">
               <p className="text-sm text-[var(--text-muted)]">
                 Fields marked <RequiredIndicator /> are required. All other fields are optional.
@@ -551,7 +598,13 @@ export default function ItemFormModal({
           </fieldset>
 
           <footer className="flex flex-col gap-3 border-t border-slate-200 px-4 pb-4 pt-3 sm:flex-row sm:justify-end sm:px-6 sm:pb-5 sm:pt-4">
-            <Button variant="secondary" type="button" onClick={handleDismiss} buttonName="Cancel" />
+            <Button
+              variant="secondary"
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleDismiss}
+              buttonName="Cancel"
+            />
             <Button
               type="submit"
               disabled={isSubmitting}

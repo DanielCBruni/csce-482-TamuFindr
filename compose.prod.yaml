@@ -3,11 +3,22 @@ services:
     image: tamufindr-matching:prod
     profiles: ['jobs']
     restart: 'no'
+    group_add: ['1000']
     environment:
       POSTGRES_HOST: db
       POSTGRES_USER: ${POSTGRES_USER:?required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
       POSTGRES_DB: ${POSTGRES_DB:?required}
+      ITEM_IMAGE_DIR: /data/item-images
+      MATCH_ATTRIBUTE_WEIGHT: ${MATCH_ATTRIBUTE_WEIGHT:-0.80}
+      MATCH_IMAGE_WEIGHT: ${MATCH_IMAGE_WEIGHT:-0.20}
+      MATCH_LOG_LEVEL: ${MATCH_LOG_LEVEL:-INFO}
+    volumes:
+      - type: bind
+        source: ./.local/item-images
+        target: /data/item-images
+        bind:
+          create_host_path: false
     depends_on:
       db:
         condition: service_healthy
@@ -17,6 +28,14 @@ services:
     restart: unless-stopped
     env_file:
       - .env.production
+    environment:
+      ITEM_IMAGE_DIR: /data/item-images
+    volumes:
+      - type: bind
+        source: ./.local/item-images
+        target: /data/item-images
+        bind:
+          create_host_path: false
     depends_on:
       db:
         condition: service_healthy

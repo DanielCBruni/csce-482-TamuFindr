@@ -1,4 +1,7 @@
+import logging
+import math
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy.engine import URL
 
@@ -20,6 +23,10 @@ else:
 
 if DATABASE_URL is None:
     raise SystemExit("Set DATABASE_URL, or POSTGRES_HOST with the PostgreSQL credentials.")
+
+ITEM_IMAGE_DIR = Path(__file__).resolve().parents[1] / (
+    os.getenv("ITEM_IMAGE_DIR", "").strip() or ".local/item-images"
+)
 
 # Missing features are excluded and the remaining weights are normalized.
 WEIGHTS = {
@@ -45,3 +52,19 @@ MIN_DESCRIPTION_SIMILARITY = 0.60
 # A known mismatch should lower the result. Missing information should not.
 COLOR_CONTRADICTION_PENALTY = 0.18
 BRAND_CONTRADICTION_PENALTY = 0.25
+
+def matching_weights() -> tuple[float, float]:
+    try:
+        attribute = float(os.getenv("MATCH_ATTRIBUTE_WEIGHT", "0.80"))
+        image = float(os.getenv("MATCH_IMAGE_WEIGHT", "0.20"))
+    except ValueError:
+        raise SystemExit("Matching weights must be numeric.") from None
+    if not math.isfinite(attribute) or not math.isfinite(image) or attribute <= 0 or image < 0:
+        raise SystemExit("Matching weights must be finite, with attribute > 0 and image >= 0.")
+    return attribute, image
+
+
+MATCH_ATTRIBUTE_WEIGHT, MATCH_IMAGE_WEIGHT = matching_weights()
+MATCH_LOG_LEVEL = os.getenv("MATCH_LOG_LEVEL", "INFO").strip().upper()
+if not isinstance(logging.getLevelName(MATCH_LOG_LEVEL), int):
+    raise SystemExit("MATCH_LOG_LEVEL must be a Python logging level such as INFO or DEBUG.")

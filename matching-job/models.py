@@ -2,8 +2,9 @@ import enum
 from datetime import datetime
 from typing import Optional, Any
 from sqlalchemy import (
-    String, Float, DateTime, Enum, ForeignKey, UniqueConstraint, Index, JSON, func
+    Boolean, String, Float, DateTime, Enum, ForeignKey, UniqueConstraint, Index, JSON, func
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 class Base(DeclarativeBase):
@@ -93,6 +94,17 @@ class Item(Base):
     softDeletedAt: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     location: Mapped["Location"] = relationship("Location")
+    images: Mapped[list["ItemImage"]] = relationship(order_by="ItemImage.id")
+
+class ItemImage(Base):
+    __tablename__ = "ItemImage"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    imageKey: Mapped[str] = mapped_column(String)
+    itemId: Mapped[str] = mapped_column(String, ForeignKey("Item.id"))
+    isPrimary: Mapped[bool] = mapped_column(Boolean)
+    embedding: Mapped[Optional[list[float]]] = mapped_column(JSONB, nullable=True)
+    embeddingModel: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
 class ItemMatch(Base):
     __tablename__ = "ItemMatch"

@@ -120,7 +120,7 @@ export default function ResolveMatchButton({
             role="dialog"
             aria-modal="true"
             aria-labelledby={`resolve-match-title-${itemId}`}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-[var(--surface-raised)] p-6 text-left shadow-2xl"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-[var(--surface-raised)] p-6 text-left whitespace-normal wrap-anywhere shadow-2xl"
             onKeyDown={(event) => {
               if (event.key === 'Escape') closeModal();
             }}
@@ -144,6 +144,7 @@ export default function ResolveMatchButton({
                 onClick={closeModal}
                 disabled={isPending}
                 aria-label="Close dialog"
+                className="shrink-0"
               >
                 Close
               </Button>
@@ -157,7 +158,7 @@ export default function ResolveMatchButton({
               <form className="mt-6 space-y-4" onSubmit={submitSelection}>
                 <input type="hidden" name="itemId" value={itemId} />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold text-primary-dark">
+                  <label className="block min-w-0 text-sm font-semibold text-primary-dark">
                     Filter by submitter
                     <select
                       value={selectedUserId}
@@ -248,8 +249,10 @@ export default function ResolveMatchButton({
                     Cancel
                   </Button>
                   <Button type="submit" disabled={!selectedId || isPending}>
-                    <span aria-hidden="true">✓</span>
-                    {isPending ? ' Resolving…' : ' Confirm & resolve both'}
+                    <span>
+                      <span aria-hidden="true">✓</span>
+                      {isPending ? ' Resolving…' : ' Confirm & resolve both'}
+                    </span>
                   </Button>
                 </div>
               </form>

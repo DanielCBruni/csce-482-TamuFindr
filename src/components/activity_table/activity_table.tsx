@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/table';
 import CancelTicketButton from './cancel_ticket_button';
 import Button from '@/components/ui/button';
+import { ItemPhoto } from '@/components/item_modal/item_modal';
+import { itemImageUrl } from '@/lib/item-photo';
 import { Link2 } from 'lucide-react';
 import ResolveMatchButton, { type ResolutionCandidate } from './resolve-match-button';
 import type { ResolveAdminMatchResult } from '@/actions/resolve-admin-match';
@@ -49,7 +51,7 @@ export interface ActivityItemDetails {
   softDeletedAt: string | null;
   submittedBy: { name: string; email: string };
   servicedBy: { name: string; email: string } | null;
-  images: { id: string; imageKey: string; isPrimary: boolean; uploadedAt: string }[];
+  images: { id: string; isPrimary: boolean; uploadedAt: string }[];
 }
 
 function formatDate(date: string | Date) {
@@ -336,11 +338,15 @@ export default function ActivityTable({
               Images ({selectedDetails.images.length})
             </h3>
             {selectedDetails.images.length ? (
-              <ul className="mt-2 space-y-1 text-sm">
+              <ul className="mt-2 space-y-4 text-sm">
                 {selectedDetails.images.map((image) => (
-                  <li key={image.id} className="break-all text-[var(--text-muted)]">
-                    {image.isPrimary ? 'Primary · ' : ''}
-                    {image.imageKey} · Uploaded {formatDate(image.uploadedAt)}
+                  <li key={image.id}>
+                    <div className="overflow-hidden rounded-lg border border-[var(--surface-border)] bg-[var(--surface-subtle)] [&_img]:mx-auto [&_img]:max-h-80 [&_img]:object-contain">
+                      <ItemPhoto imageUrl={itemImageUrl(image.id)} alt={selectedDetails.title} />
+                    </div>
+                    <p className="mt-1 text-[var(--text-muted)]">
+                      {image.isPrimary ? 'Primary · ' : ''}Uploaded {formatDate(image.uploadedAt)}
+                    </p>
                   </li>
                 ))}
               </ul>

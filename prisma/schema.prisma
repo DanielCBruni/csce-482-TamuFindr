@@ -172,11 +172,13 @@ model ItemMatch {
 }
 
 model ItemImage {
-  id         String   @id @default(cuid())
-  itemId     String
-  imageKey   String
-  isPrimary  Boolean  @default(false)
-  uploadedAt DateTime @default(now())
+  id             String   @id @default(cuid())
+  itemId         String
+  imageKey       String
+  embedding      Json?
+  embeddingModel String?
+  isPrimary      Boolean  @default(false)
+  uploadedAt     DateTime @default(now())
 
   item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
 

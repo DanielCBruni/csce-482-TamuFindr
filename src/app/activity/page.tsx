@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/auth/guard';
 import { PrimaryColor, ItemCondition } from '@/generated/prisma/enums';
 import type { EditableReport } from '@/components/item_form_modal/item_form_modal';
+import { itemImageUrl } from '@/lib/item-photo';
 import type { ItemStatus } from '@/generated/prisma/enums';
 import type { ItemModalData } from '@/components/item_modal/item_modal';
 import ActivityClientView from './activity-client-view';
@@ -48,6 +49,7 @@ export default async function ActivityPage() {
       category: { select: { name: true } },
       location: { select: { name: true } },
       submitter: { select: { name: true } },
+      images: { where: { isPrimary: true }, orderBy: { id: 'asc' }, take: 1, select: { id: true } },
     },
   });
 
@@ -66,6 +68,7 @@ export default async function ActivityPage() {
     reportedBy: item.submitter.name,
     location: [item.location.name, item.locationExtra].filter(Boolean).join(' · '),
     itemType: item.category.name,
+    imageUrl: item.images[0] && itemImageUrl(item.images[0].id),
   }));
 
   const [categories, itemKinds, locations] = await Promise.all([

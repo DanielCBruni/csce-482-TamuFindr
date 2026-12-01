@@ -88,7 +88,7 @@ const itemDetailsSelect = {
   servicedBy: { select: { name: true, email: true } },
   images: {
     orderBy: { uploadedAt: 'asc' as const },
-    select: { id: true, imageKey: true, isPrimary: true, uploadedAt: true },
+    select: { id: true, isPrimary: true, uploadedAt: true },
   },
 } satisfies Prisma.ItemSelect;
 
@@ -189,7 +189,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
         }
       : {}),
   };
-  const [items, categories, locations, candidateItems] = await Promise.all([
+  const [items, categories, locations, itemKinds, candidateItems] = await Promise.all([
     prisma.item.findMany({
       where: {
         softDeletedAt: showSoftDeleted ? { not: null } : null,
@@ -220,6 +220,10 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
     }),
     prisma.category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
     prisma.location.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    prisma.itemKind.findMany({
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, categoryId: true },
+    }),
     prisma.item.findMany({
       where: {
         status: { in: ['OPEN', 'MATCHED'] },
@@ -371,7 +375,12 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
 
       <section className="admin-panel mb-8 overflow-hidden rounded-2xl border border-primary-muted/20 bg-[var(--surface-raised)] shadow-sm">
         <div className="px-5">
-          <AdminFunctions categories={categories} locations={locations} items={exportItems} />
+          <AdminFunctions
+            categories={categories}
+            itemKinds={itemKinds}
+            locations={locations}
+            items={exportItems}
+          />
 
           <form action="/admin" method="get" className="flex flex-wrap items-end gap-3 py-5">
             <label className="flex flex-col gap-1 text-sm font-semibold text-primary-dark uppercase tracking-wider">
