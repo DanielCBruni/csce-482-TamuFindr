@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import Button from '@/components/ui/button';
 import styles from './item_modal.module.css';
 
 export type ItemModalMode = 'home' | 'activity';
@@ -14,7 +15,7 @@ export interface ItemModalData {
   reportedBy?: string;
   location: string;
   itemId: string;
-  description: string;
+  description: string | null;
   imageUrl?: string;
   primaryActionLabel?: string;
   secondaryActionLabel?: string;
@@ -27,6 +28,7 @@ export interface ItemModalProps {
   item: ItemModalData;
   mode?: ItemModalMode;
   onClose: () => void;
+  descriptionContent?: ReactNode;
   isPending?: boolean;
   actionError?: string | null;
   onPrimaryAction?: (item: ItemModalData) => void;
@@ -55,6 +57,7 @@ export default function ItemModal({
   onClose,
   onPrimaryAction,
   onSecondaryAction,
+  descriptionContent,
   isPending = false,
   actionError,
 }: ItemModalProps) {
@@ -102,7 +105,8 @@ export default function ItemModal({
           <p className={styles.eyebrow}>{mode === 'activity' ? 'My activity' : 'Browse items'}</p>
           <h2>Item Details</h2>
         </div>
-        <button
+        <Button
+          variant="unstyled"
           autoFocus
           type="button"
           className={styles.close}
@@ -110,11 +114,11 @@ export default function ItemModal({
           onClick={onClose}
         >
           ×
-        </button>
+        </Button>
       </header>
       <div className={styles.body}>
         <div className={styles.imageCard}>
-          <ItemPhoto key={item.imageUrl} item={item} />
+          <ItemPhoto key={item.imageUrl} imageUrl={item.imageUrl} alt={item.title} />
         </div>
         <section className={styles.details}>
           <div className={styles.badges}>
@@ -129,7 +133,7 @@ export default function ItemModal({
           </div>
           <div>
             <h4>Description</h4>
-            <p className={styles.description}>{item.description}</p>
+            {descriptionContent ?? <p className={styles.description}>{item.description}</p>}
           </div>
           <dl className={styles.info}>
             <div>
@@ -155,7 +159,9 @@ export default function ItemModal({
             <strong>Possible match found</strong>
             <p>
               {item.matchSummary ??
-                'A suggested match does not confirm ownership. Review the item and submit a claim if it looks right.'}
+                (mode === 'activity'
+                  ? 'A suggested match does not confirm ownership. Review the item details and compare them with your report.'
+                  : 'A suggested match does not confirm ownership. Review the item details carefully.')}
             </p>
           </aside>
         )}
@@ -167,48 +173,54 @@ export default function ItemModal({
         )}
       </div>
       {actionError && (
-        <p role="alert" style={{ padding: '0 28px', color: '#b91c1c' }}>
+        <p role="alert" style={{ padding: '0 28px', color: 'var(--danger-text)' }}>
           {actionError}
         </p>
       )}
-      <footer className={styles.actions}>
-        <button type="button" className={styles.secondary} onClick={onClose}>
-          {mode === 'home' ? 'Keep browsing' : 'Back to activity'}
-        </button>
-        {onSecondaryAction && (
-          <button
-            type="button"
-            className={styles.secondary}
-            onClick={() => onSecondaryAction(item)}
-          >
-            {item.secondaryActionLabel ?? 'Not a match'}
-          </button>
-        )}
-        {onPrimaryAction && (
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={isPending}
-            aria-busy={isPending}
-            onClick={() => onPrimaryAction(item)}
-          >
-            {isPending
-              ? 'Saving…'
-              : (item.primaryActionLabel ??
-                (item.status === 'possible-match' ? 'Review Item' : 'View report'))}
-          </button>
-        )}
-      </footer>
+      {(mode === 'home' || onSecondaryAction || onPrimaryAction) && (
+        <footer className={styles.actions}>
+          {mode === 'home' && (
+            <Button variant="unstyled" type="button" className={styles.secondary} onClick={onClose}>
+              Keep browsing
+            </Button>
+          )}
+          {onSecondaryAction && (
+            <Button
+              variant="unstyled"
+              type="button"
+              className={styles.secondary}
+              onClick={() => onSecondaryAction(item)}
+            >
+              {item.secondaryActionLabel ?? 'Not a match'}
+            </Button>
+          )}
+          {onPrimaryAction && (
+            <Button
+              variant="unstyled"
+              type="button"
+              className={styles.primary}
+              disabled={isPending}
+              aria-busy={isPending}
+              onClick={() => onPrimaryAction(item)}
+            >
+              {isPending
+                ? 'Saving…'
+                : (item.primaryActionLabel ??
+                  (item.status === 'possible-match' ? 'Review Item' : 'View report'))}
+            </Button>
+          )}
+        </footer>
+      )}
     </dialog>
   );
 }
 
-function ItemPhoto({ item }: { item: ItemModalData }) {
+export function ItemPhoto({ imageUrl, alt }: { imageUrl?: string; alt: string }) {
   const [failed, setFailed] = useState(false);
-  return item.imageUrl && !failed ? (
-    // Report photos may come from external storage providers.
+  return imageUrl && !failed ? (
+    // Fetch directly so the request carries the viewer's session cookie.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={item.imageUrl} alt={item.title} onError={() => setFailed(true)} />
+    <img src={imageUrl} alt={alt} onError={() => setFailed(true)} />
   ) : (
     <div className={styles.placeholder}>
       <span aria-hidden="true">▧</span>
@@ -229,14 +241,15 @@ export function ItemModalTrigger({
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
-      <button
+      <Button
+        variant="unstyled"
         type="button"
         className={className ?? styles.secondary}
         aria-haspopup="dialog"
         onClick={() => setIsOpen(true)}
       >
         {children ?? 'View details'}
-      </button>
+      </Button>
       <ItemModal
         isOpen={isOpen}
         item={item}

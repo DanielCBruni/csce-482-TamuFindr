@@ -1,14 +1,23 @@
 import Link from 'next/link';
+import { cancelItem } from '@/actions/cancel-item';
 import ActivityTable, { type ActivityItem } from '@/components/activity_table/activity_table';
-import { requireCurrentUserId } from '@/lib/auth/current-user';
+import { requireUser } from '@/lib/auth/guard';
 import { prisma } from '@/lib/prisma';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Home | TAMUfindr',
+  description:
+    'Report lost or found items and review your open tickets at Texas A&M with TAMUfindr.',
+};
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const userId = await requireCurrentUserId();
+  const { id: userId, name: userName } = await requireUser();
+  const firstName = userName.trim().split(/\s+/)[0];
   const items = await prisma.item.findMany({
-    where: { userId, status: { in: ['OPEN', 'MATCHED'] } },
+    where: { userId, type: 'LOST', status: { in: ['OPEN', 'MATCHED'] } },
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     select: {
       id: true,
@@ -30,33 +39,33 @@ export default async function HomePage() {
     item: item.title,
     itemType: item.category.name,
   }));
-  const userName = '$username$';
 
   return (
-    <main className="min-h-screen bg-primary px-6 py-12 text-white sm:px-10">
+    <main className="min-h-screen bg-[var(--surface)] px-4 py-8 text-[var(--text-primary)] sm:px-10 sm:py-12">
       <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
-        <p className="mb-4 text-sm font-semibold uppercase tracking-[0.25em] text-white/80">
+        <p className="mb-4 text-sm font-semibold uppercase tracking-[0.25em] text-accent">
           TamuFindr
         </p>
-        <h1 className="text-5xl font-bold sm:text-7xl">Howdy, {userName}!</h1>
-        <p className="mt-6 max-w-xl text-lg text-white/85 sm:text-xl">
+        <h1 className="break-words text-4xl font-bold text-primary sm:text-7xl">
+          Howdy, {firstName}!
+        </h1>
+        <p className="mt-6 max-w-xl text-lg text-[var(--text-muted)] sm:text-xl">
           Let&apos;s get your lost and found items back where they belong.
         </p>
 
-        <div className="mt-12 grid w-full max-w-2xl grid-cols-1 gap-12 sm:grid-cols-2">
+        <div className="mt-8 grid w-full max-w-2xl grid-cols-1 gap-4 sm:mt-12 sm:grid-cols-2 sm:gap-6">
           <Link
             href="/report"
-            className="transition-all duration-200 hover:-translate-y-1 focus:outline-none focus:ring-4 focus:ring-white/40"
+            className="home-action rounded-xl transition-transform duration-200 hover:-translate-y-1 focus-visible:outline-[var(--focus-ring)]"
             style={{
               display: 'block',
               width: '100%',
-              border: '1px solid rgba(255,255,255,0.9)',
-              borderRadius: '22px',
-              backgroundColor: '#f8fafc',
-              color: 'var(--color-primary-dark)',
-              padding: '30px 22px',
-              boxShadow: '0 20px 48px rgba(15, 23, 42, 0.18)',
-              fontSize: '1.4rem',
+              border: '1px solid var(--surface-border)',
+              borderRadius: '12px',
+              backgroundColor: 'var(--surface-raised)',
+              color: 'var(--text-primary)',
+              padding: 'clamp(20px, 6vw, 30px) 22px',
+              fontSize: 'clamp(1.15rem, 4vw, 1.4rem)',
               fontWeight: 700,
               letterSpacing: '-0.03em',
               lineHeight: 1.2,
@@ -65,18 +74,17 @@ export default async function HomePage() {
             Lost an item
           </Link>
           <Link
-            href="/report"
-            className="transition-all duration-200 hover:-translate-y-1 focus:outline-none focus:ring-4 focus:ring-white/40"
+            href="/help?faq=report-found#report-found"
+            className="home-action rounded-xl transition-transform duration-200 hover:-translate-y-1 focus-visible:outline-[var(--focus-ring)]"
             style={{
               display: 'block',
               width: '100%',
-              border: '1px solid rgba(255,255,255,0.9)',
-              borderRadius: '22px',
-              backgroundColor: '#f8fafc',
-              color: 'var(--color-primary-dark)',
-              padding: '30px 22px',
-              boxShadow: '0 20px 48px rgba(15, 23, 42, 0.18)',
-              fontSize: '1.4rem',
+              border: '1px solid var(--surface-border)',
+              borderRadius: '12px',
+              backgroundColor: 'var(--surface-raised)',
+              color: 'var(--text-primary)',
+              padding: 'clamp(20px, 6vw, 30px) 22px',
+              fontSize: 'clamp(1.15rem, 4vw, 1.4rem)',
               fontWeight: 700,
               letterSpacing: '-0.03em',
               lineHeight: 1.2,
@@ -86,9 +94,13 @@ export default async function HomePage() {
           </Link>
         </div>
 
-        <section className="mt-16 w-full text-left">
-          <h2 className="mb-4 text-2xl font-bold text-white">Your Activity</h2>
-          <ActivityTable items={activityItems} emptyMessage="No active tickets" />
+        <section className="mt-12 w-full text-left sm:mt-16">
+          <h2 className="mb-4 text-2xl font-bold">Your Activity</h2>
+          <ActivityTable
+            items={activityItems}
+            emptyMessage="No active tickets"
+            cancelAction={cancelItem}
+          />
         </section>
       </div>
     </main>

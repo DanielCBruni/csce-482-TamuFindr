@@ -1,7 +1,7 @@
 // @/components/confirmation_modal/confirmation_modal.tsx
 'use client';
 
-import Button from '@/components/button/button';
+import Button from '@/components/ui/button';
 
 type ConfirmationModalProps = {
   open: boolean;
@@ -53,26 +53,21 @@ export default function ConfirmationModal({
         </h3>
 
         {/* Dynamic Message Content */}
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-accent">
           Your report for{' '}
-          <span className="font-semibold text-slate-800">&quot;{itemTitle}&quot;</span> has been
-          successfully created.
+          <span className="font-semibold text-[var(--text-primary)]">&quot;{itemTitle}&quot;</span>{' '}
+          has been successfully created.
         </p>
 
-        <div className="mt-4 rounded-lg bg-slate-50 p-4 text-left text-xs text-slate-500 space-y-1 border border-slate-100">
-          <p className="font-medium text-slate-700">What happens next?</p>
-          {isLost ? (
+        {isLost && (
+          <div className="mt-4 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-subtle)] p-4 text-left text-xs text-accent">
+            <p className="font-medium text-[var(--text-primary)]">What happens next?</p>
             <p>
-              We’ll cross-reference your submission against items turned into campus facilities. You
-              will be notified if a potential match is found.
+              We&apos;ll cross-reference your submission against items turned into campus
+              facilities. You will be notified if a match is found.
             </p>
-          ) : (
-            <p>
-              If you turned this item in to a building office or MSC desk, campus staff will verify
-              and hold it securely until the owner claims it.
-            </p>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Action Button */}
         <div className="mt-6 flex justify-center">
